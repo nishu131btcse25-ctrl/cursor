@@ -1,0 +1,253 @@
+# Default values for signedge
+# This is a YAML-formatted file.
+
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: ""
+
+# Image configuration
+image:
+  registry: docker.io
+  repository: signedge
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+# Backend API configuration
+backend:
+  enabled: true
+  replicaCount: 3
+  
+  image:
+    repository: signedge/backend
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  
+  service:
+    type: ClusterIP
+    port: 3001
+    targetPort: 3001
+  
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  
+  env:
+    NODE_ENV: production
+    PORT: "3001"
+    CORS_ORIGIN: "https://cms.signedge.com"
+    CDN_URL: "https://cdn.signedge.com"
+    UPLOAD_PATH: "/app/uploads"
+  
+  secrets:
+    JWT_SECRET: "your-super-secret-jwt-key-change-in-production"
+    SESSION_SECRET: "your-session-secret-change-in-production"
+
+# CMS Frontend configuration
+cms:
+  enabled: true
+  replicaCount: 2
+  
+  image:
+    repository: signedge/cms
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  
+  service:
+    type: ClusterIP
+    port: 3000
+    targetPort: 3000
+  
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "100m"
+    limits:
+      memory: "512Mi"
+      cpu: "200m"
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+  
+  env:
+    NODE_ENV: production
+    NEXT_PUBLIC_API_URL: "https://api.signedge.com/api/v1"
+    NEXT_PUBLIC_WS_URL: "wss://api.signedge.com"
+    NEXT_PUBLIC_CDN_URL: "https://cdn.signedge.com"
+
+# Asset Processor configuration
+assetProcessor:
+  enabled: true
+  replicaCount: 2
+  
+  image:
+    repository: signedge/asset-processor
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: 85
+  
+  env:
+    NODE_ENV: production
+    UPLOAD_PATH: "/app/uploads"
+    CDN_URL: "https://cdn.signedge.com"
+    FFMPEG_TEMP_DIR: "/app/temp"
+    WORKER_CONCURRENCY: "3"
+
+# PostgreSQL configuration
+postgresql:
+  enabled: true
+  auth:
+    postgresPassword: "signedge"
+    username: "signedge"
+    password: "signedge"
+    database: "signedge"
+  primary:
+    persistence:
+      enabled: true
+      size: 10Gi
+    resources:
+      requests:
+        memory: "256Mi"
+        cpu: "250m"
+      limits:
+        memory: "512Mi"
+        cpu: "500m"
+
+# Redis configuration
+redis:
+  enabled: true
+  auth:
+    enabled: false
+  master:
+    persistence:
+      enabled: true
+      size: 5Gi
+    resources:
+      requests:
+        memory: "128Mi"
+        cpu: "100m"
+      limits:
+        memory: "256Mi"
+        cpu: "200m"
+
+# Persistence configuration
+persistence:
+  uploads:
+    enabled: true
+    storageClass: ""
+    accessMode: ReadWriteMany
+    size: 50Gi
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/websocket-services: signedge-backend
+  
+  hosts:
+    - host: signedge.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: cms
+    - host: www.signedge.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: cms
+    - host: cms.signedge.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: cms
+    - host: api.signedge.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: backend
+    - host: cdn.signedge.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: backend
+  
+  tls:
+    - secretName: signedge-tls
+      hosts:
+        - signedge.com
+        - www.signedge.com
+        - cms.signedge.com
+        - api.signedge.com
+        - cdn.signedge.com
+
+# Service Account
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+# Pod Security Context
+podSecurityContext:
+  fsGroup: 1001
+
+# Security Context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: false
+  allowPrivilegeEscalation: false
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity: {}
+
+# Monitoring
+monitoring:
+  enabled: false
+  serviceMonitor:
+    enabled: false
+    namespace: monitoring
+    interval: 30s
+    scrapeTimeout: 10s

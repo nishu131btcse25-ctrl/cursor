@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - redis.yaml
+  - backend.yaml
+  - cms.yaml
+  - asset-processor.yaml
+  - ingress.yaml
+
+commonLabels:
+  app.kubernetes.io/name: signedge
+  app.kubernetes.io/part-of: signedge-platform
+
+images:
+  - name: signedge/backend
+    newTag: latest
+  - name: signedge/cms
+    newTag: latest
+  - name: signedge/asset-processor
+    newTag: latest
