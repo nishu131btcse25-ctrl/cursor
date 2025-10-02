@@ -1,0 +1,90 @@
+{
+  "name": "@signedge/playback-client",
+  "version": "1.0.0",
+  "description": "SignEdge Playback Client - Cross-platform digital signage player",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:main\" \"npm run dev:renderer\"",
+    "dev:main": "tsc-watch --project tsconfig.main.json --onSuccess \"electron dist/main.js\"",
+    "dev:renderer": "next dev renderer",
+    "build": "npm run build:main && npm run build:renderer",
+    "build:main": "tsc --project tsconfig.main.json",
+    "build:renderer": "cd renderer && next build",
+    "start": "electron dist/main.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:all": "electron-builder -mwl",
+    "clean": "rm -rf dist out renderer/.next",
+    "lint": "eslint src/**/*.ts renderer/**/*.{ts,tsx}",
+    "type-check": "tsc --noEmit"
+  },
+  "build": {
+    "appId": "com.signedge.playback-client",
+    "productName": "SignEdge Player",
+    "directories": {
+      "output": "out"
+    },
+    "files": [
+      "dist/**/*",
+      "renderer/out/**/*",
+      "node_modules/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.business",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["x64", "arm64"]
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64", "ia32"]
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64", "arm64"]
+        },
+        {
+          "target": "deb",
+          "arch": ["x64", "arm64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "@signedge/shared": "*",
+    "electron-store": "^8.1.0",
+    "electron-updater": "^6.1.4",
+    "axios": "^1.5.0",
+    "socket.io-client": "^4.7.2",
+    "node-cron": "^3.0.2",
+    "winston": "^3.10.0",
+    "uuid": "^9.0.0",
+    "lodash": "^4.17.21"
+  },
+  "devDependencies": {
+    "electron": "^26.2.4",
+    "electron-builder": "^24.6.4",
+    "typescript": "^5.2.2",
+    "tsc-watch": "^6.0.4",
+    "concurrently": "^8.2.1",
+    "@types/node": "^20.8.0",
+    "@types/uuid": "^9.0.2",
+    "@types/lodash": "^4.14.195",
+    "eslint": "^8.50.0",
+    "@typescript-eslint/eslint-plugin": "^6.7.4",
+    "@typescript-eslint/parser": "^6.7.4"
+  }
+}
