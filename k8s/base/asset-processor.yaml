@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: asset-processor-config
+  namespace: signedge
+data:
+  NODE_ENV: "production"
+  DATABASE_URL: "postgresql://signedge:signedge@postgres:5432/signedge"
+  REDIS_URL: "redis://redis:6379"
+  UPLOAD_PATH: "/app/uploads"
+  CDN_URL: "https://cdn.signedge.com"
+  FFMPEG_TEMP_DIR: "/app/temp"
+  WORKER_CONCURRENCY: "3"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: asset-processor
+  namespace: signedge
+  labels:
+    app: asset-processor
+    component: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: asset-processor
+  template:
+    metadata:
+      labels:
+        app: asset-processor
+        component: worker
+    spec:
+      containers:
+      - name: asset-processor
+        image: signedge/asset-processor:latest
+        envFrom:
+        - configMapRef:
+            name: asset-processor-config
+        volumeMounts:
+        - name: uploads-storage
+          mountPath: /app/uploads
+        - name: temp-storage
+          mountPath: /app/temp
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ps aux | grep '[n]ode' || exit 1"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+      volumes:
+      - name: uploads-storage
+        persistentVolumeClaim:
+          claimName: backend-uploads-pvc
+      - name: temp-storage
+        emptyDir:
+          sizeLimit: 10Gi
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: asset-processor-hpa
+  namespace: signedge
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: asset-processor
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 80
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 85
